@@ -466,6 +466,11 @@ button{touch-action:manipulation}
 .rl li{display:flex;gap:14px;align-items:flex-start;background:rgba(255,255,255,.55);border-radius:16px;padding:12px 14px}
 .rl li span{font-size:26px;line-height:1;flex:0 0 auto;margin-top:2px}.rl li b{display:block;font-size:15px;margin-bottom:2px}.rl li div{font-size:13.5px;line-height:1.4;opacity:.85}
 .rl li div b{opacity:1}#mRules .mc{max-width:520px}
+
+/* v24: никакого тёмного текста на клюквенном — только светлый */
+#auto.on,#auto.on kbd,.tab .bd,#coach,.bub.sleigh,.db .bd{color:#fff6ec!important}#auto.on kbd{border-color:rgba(255,246,236,.4)!important}
+#wsLine{display:none;width:max-content;margin-top:6px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(251,247,240,.92);color:var(--ink);font-weight:700;font-size:12.5px;box-shadow:0 2px 8px rgba(29,34,50,.12)}
+#wsLine:before{content:"⭐ ";}
 </style>
 </head>
 <body class="intro">
@@ -534,8 +539,7 @@ button{touch-action:manipulation}
   <ol class="rl">
    <li><span>⛏️</span><div><b>Копайте сугроб</b>Зажмите и ведите мышкой или пальцем. Два пальца — двигать и вращать камеру.</div></li>
    <li><span>❄️</span><div><b>Снег — это снежинки</b>Тратьте их в лавке на новые лопаты, улучшения и эльфов-помощников.</div></li>
-   <li><span>🔧</span><div><b>Соберите звёздную лопату</b>Пять её деталей спрятаны в разных концах сугроба — над каждой светится золотой луч.</div></li>
-   <li><span>⚽</span><div><b>Достаньте мячик</b>Он в сердце горы, в звёздном льду. Пробить лёд можно только собранной лопатой.</div></li>
+   <li><span>⚽</span><div><b>Достаньте мячик</b>Он улетел в самое сердце горы. Копайте — по пути найдётся всё, что нужно.</div></li>
    <li><span>🐰</span><div><b>Заботьтесь о питомце</b>Кормите, грейте и играйте с ним — довольный питомец помогает копать.</div></li>
   </ol>
   <div class="mlist"><button class="btn" id="rulesGo">Поехали!</button></div></div></div>
@@ -1443,7 +1447,7 @@ function updSpark(dt,t){const n=nowS();if(!SPARK.on){if(n>SPARK.next&&!tour&&!fi
   for(let i=0;i<3;i++)if(Math.random()<dt*14){const a=Math.random()*6.28,r=Math.sqrt(Math.random())*SPARK.r,x=SPARK.x+Math.cos(a)*r,z=SPARK.z+Math.sin(a)*r;spawn({x,y:surfAt(x,z)+.15,z,vx:0,vy:.5+Math.random()*1.2,vz:0,g:0,drag:.4,life:1.2+Math.random(),s:3+Math.random()*3,a:1,fade:'sin',c:Math.random()<.5?GOLD:[2.6,2.6,3]})}
   if(left<=0){SPARK.on=false;SPARK.g.visible=false;SPARK.next=n+sparkGap(L('treasure'))*(.8+Math.random()*.4);if(SPARK.got>0)banner('✨',`Искристый снег растаял · собрано <b>+${fmt(SPARK.got)}</b> ❄️`)}}
 const poiEl={};
-function poiList(){const o=[];if(!S.finaleDone){if(partsOK())o.push(['ball','⚽',wX(BALL.x),surfAt(wX(BALL.x),wZ(BALL.z))+1,wZ(BALL.z)]);else{let best=null,bd=1e9;for(const P of PART_POS){if((S.parts||[]).includes(P.i))continue;const x=wX(P.x+.5),z=wZ(P.z+.5),d=Math.hypot(x-CAM.target.x,z-CAM.target.z);if(d<bd){bd=d;best=[x,z]}}if(best)o.push(['part','🔧',best[0],surfAt(best[0],best[1])+1,best[1]])}}
+function poiList(){const o=[];if(!S.finaleDone){if(partsOK())o.push(['ball','⚽',wX(BALL.x),surfAt(wX(BALL.x),wZ(BALL.z))+1,wZ(BALL.z)]);}
   if(SPARK.on)o.push(['spark','✨',SPARK.x,surfAt(SPARK.x,SPARK.z)+1,SPARK.z]);
   if(sleigh&&sleigh.active&&!sleigh.caught){const q=sleigh.g.position;o.push(['sleigh','🛷',q.x,q.y,q.z])}
   for(const e of EVS)if(e.x!=null&&e.z!=null)o.push(['ev_'+e.id,e.ic,e.x,e.y!=null?e.y:surfAt(e.x,e.z),e.z]);
@@ -1461,14 +1465,18 @@ function updPoi(){const list=started&&!tour&&!modalOpen&&!fin?poiList():[],used=
 /* ================= ЗВЁЗДНАЯ ЛОПАТА: сбор деталей, лучи над ними ================= */
 const partFx=[];
 function partBeams(){for(const P of PART_POS){if(partFx[P.i])continue;const m=new THREE.Mesh(new THREE.CylinderGeometry(.35,.7,22,8,1,true),new THREE.MeshBasicMaterial({color:new THREE.Color(2.2,1.6,.5),transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));scene.add(m);partFx[P.i]=m}}
-function updParts(dt,t){partBeams();const got=S.parts||[];for(const P of PART_POS){const m=partFx[P.i];if(!m)continue;const on=!got.includes(P.i)&&started&&!S.finaleDone;m.visible=on;if(!on)continue;
+let partSniffT=0;function updParts(dt,t){for(const k in partFx){partFx[k].visible=false}
+  if(!started||S.finaleDone||partsOK())return;partSniffT=(partSniffT||0)-dt;if(partSniffT>0)return;partSniffT=1;S.sniffed=S.sniffed||[];
+  for(const P of PART_POS){if((S.parts||[]).includes(P.i)||S.sniffed.includes(P.i))continue;const d=Math.hypot(wX(P.x+.5)-CAM.target.x,wZ(P.z+.5)-CAM.target.z),dep=top[P.z*NX+P.x]-P.y;
+    if(d<7&&dep<9){S.sniffed.push(P.i);petSay((S.parts||[]).length?'Чую! Ещё одна деталь где-то тут, внизу…':'Тут под снегом что-то блестит…',4);pet.react=1;break}}
+  return;const got=S.parts||[];for(const P of PART_POS){const m=partFx[P.i];if(!m)continue;const on=!got.includes(P.i)&&started&&!S.finaleDone;m.visible=on;if(!on)continue;
     const x=wX(P.x+.5),z=wZ(P.z+.5),ty=top[P.z*NX+P.x];m.position.set(x,ty+11,z);m.material.opacity=.12+.06*Math.sin(t*2+P.i);
     if(Math.random()<dt*3)spawn({x:x+(Math.random()-.5)*1.4,y:ty+.2,z:z+(Math.random()-.5)*1.4,vx:0,vy:.8+Math.random(),vz:0,g:0,drag:.4,life:1.4,s:3+Math.random()*2,a:1,fade:'sin',c:GOLD})}}
 function collectPart(P){S.parts=S.parts||[];if(S.parts.includes(P.i))return;S.parts.push(P.i);const k=id(P.x,P.y,P.z);vox[k]=0;hp[k]=0;markDirty(P.x,P.y,P.z);updTop(P.x,P.z);activate(P.x,P.y,P.z);
   const x=wX(P.x+.5),y=P.y+.5,z=wZ(P.z+.5);for(let i=0;i<40;i++)spawn({x,y,z,vx:(Math.random()-.5)*7,vy:2+Math.random()*7,vz:(Math.random()-.5)*7,g:5,drag:.6,life:1.6,s:6,a:1,fade:'sin',c:GOLD});
-  const n=S.parts.length,PP=PARTS[P.i];fanfare(n>=PARTS_N?'l':'r');elves.forEach(e=>e.cheer=1.5);pet.react=1.2;
+  const n=S.parts.length,PP=PARTS[P.i];try{checkWorkshop()}catch(e){}fanfare(n>=PARTS_N?'l':'r');elves.forEach(e=>e.cheer=1.5);pet.react=1.2;
   banner(PP.e,`Деталь звёздной лопаты: <b>${PP.n}</b> · ${n} из ${PARTS_N}`,{big:true});
-  if(n===1)hint('parts','🔧','Детали звёздной лопаты',`В сугробе спрятаны ${PARTS_N} деталей. Над каждой светится золотой луч, а стрелка у края экрана показывает ближайшую. Соберёте все — лопата пробьёт звёздный лёд вокруг мячика.`);
+  if(n===1){S.hints=S.hints||{};delete S.hints.parts;setTimeout(()=>hint('parts',PP.e,'Это деталь звёздной лопаты!',`Вы откопали <b>${PP.n}</b>. Всего в сугробе спрятано ${PARTS_N} деталей — глубоко под снегом, в разных концах горы. Соберите все: только звёздная лопата пробьёт лёд вокруг мячика. Копайте везде — питомец подскажет, если почует деталь рядом.`),900)}
   if(n>=PARTS_N){setTimeout(()=>{banner('⭐','Звёздная лопата собрана! <b>Пробейте звёздный лёд</b> в сердце горы',{big:true});petSay('Теперь мы достанем мячик!',4)},1600)}
   save()}
 // старые сохранения: вместо фигурки — мячик в звёздном льду, детали — туда, где ещё есть снег
@@ -1604,7 +1612,7 @@ function impact(){const T=tool(),s=stroke,now=performance.now()/1000;
   sndDig(r.n,r.ice,crit);if(r.n)sndCombo(combo);CAM.shake=crit?.35:Math.min(.12,.03+r.n*.002);
   const sc=toScreen(s.p.x,s.p.y+.6,s.p.z);
   if(r.n>0){if(EV.vein&&r.gain>0&&Math.hypot(lastDig.x-EV.vein.x,lastDig.z-EV.vein.z)<7){const ex=Math.round(r.gain*3);S.flakes+=ex;S.earned+=ex;popText(sc.x,sc.y-28,'Жила! +'+fmt(ex),true)}if(SPARK.on&&r.gain>0&&Math.hypot(lastDig.x-SPARK.x,lastDig.z-SPARK.z)<SPARK.r){const ex=Math.round(r.gain*(SPARK.mul-1));S.flakes+=ex;S.earned+=ex;popText(sc.x,sc.y-28,'✨ +'+fmt(ex),true);SPARK.got=(SPARK.got||0)+ex}microFind(r.n,sc.x,sc.y)}
-  else if(!r.cracked&&r.blocked===99){S.shellSeen=true;hint('shell','⭐','Звёздный лёд','Под этим льдом — ваш мячик. Обычная лопата его не берёт: нужна звёздная. Её детали светятся золотыми лучами в разных концах сугроба.');const nw=performance.now();if(!impact.bt||nw-impact.bt>1100){impact.bt=nw;popText(sc.x,sc.y,`Нужна звёздная лопата · ${(S.parts||[]).length}/${PARTS_N}`,false);try{tone(330,AC.currentTime,.02,.3,sfx);tone(495,AC.currentTime+.08,.015,.3,sfx)}catch(er){}}}
+  else if(!r.cracked&&r.blocked===99){S.shellSeen=true;hint('shell','⭐','Звёздный лёд','Под этим льдом — ваш мячик. Обычная лопата его не берёт: нужна звёздная. Её детали спрятаны глубоко в снегу, в разных концах горы.');const nw=performance.now();if(!impact.bt||nw-impact.bt>1100){impact.bt=nw;popText(sc.x,sc.y,`Нужна звёздная лопата · ${(S.parts||[]).length}/${PARTS_N}`,false);try{tone(330,AC.currentTime,.02,.3,sfx);tone(495,AC.currentTime+.08,.015,.3,sfx)}catch(er){}}}
   else if(!r.cracked&&r.blocked){hint('grade','🧊','Слой не по силам',`Этот снег слишком плотный. Нужен инструмент «${TOOLS[r.blocked].n}» — его можно купить в лавке, когда хватит снежинок и глубины.`);const nw=performance.now();if(!impact.bt||nw-impact.bt>1100){impact.bt=nw;popText(sc.x,sc.y,`Нужна «${TOOLS[r.blocked].n}»`,false);try{tone(220,AC.currentTime,.02,.25,sfx)}catch(er){}}}
   if(r.gain>0){popText(sc.x,sc.y,(crit?'Удачный удар!  +':'+')+fmt(r.gain),crit);flyFlakes(sc.x,sc.y,Math.min(4,1+Math.floor(r.n/12)))}else if(r.cracked)popText(sc.x,sc.y,'Трещина',false);
   if(crit)for(let k=0;k<26;k++){const a=Math.random()*6.28,sp=2+Math.random()*4;spawn({x:s.p.x,y:s.p.y+.3,z:s.p.z,vx:Math.cos(a)*sp,vy:3+Math.random()*5,vz:Math.sin(a)*sp,g:4,drag:1.4,life:1.2,s:4,a:1,fade:'sin',c:GOLD})}
@@ -2022,7 +2030,7 @@ function makeSanta(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);cons
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.scale.setScalar(1.8);scene.add(g);return{g,b,L1,L2,A1,A2,head}}
 function relightWorkshop(lit){COL[9].copy(lit?WIN_LIT:WIN_DARK);COL[12].copy(SCR[12][lit?0:1]);COL[13].copy(SCR[13][lit?0:1]);for(let cy=0;cy<2;cy++)for(let cz=Math.floor((WS.z0-1)/CH);cz<=Math.floor((WS.z1+1)/CH);cz++)for(let cx=Math.floor((WS.x0-1)/CH);cx<=Math.floor((WS.x1+1)/CH);cx++)dirty.add((cy*CZ+cz)*CX+cx)}
 function checkWorkshop(){if(S.finaleDone){$('#wsLine').style.display='none';return}const p=wsPct();
-  if(!S.wsFound){$('#wsLine').style.display=started?'block':'none';$('#wsLine').textContent=`Звёздная лопата: ${(S.parts||[]).length} из ${PARTS_N}`}
+  if(!S.wsFound){$('#wsLine').style.display=started&&(S.parts||[]).length?'block':'none';$('#wsLine').textContent=`Звёздная лопата: ${(S.parts||[]).length} из ${PARTS_N}`}
   if((p>0||S.shellSeen)&&!S.wsFound){S.wsFound=true;banner('⭐','Под снегом мерцает… <b>звёздный лёд!</b>');setTimeout(()=>banner('⚽','Внутри — <b>ваш мячик</b>. Лёд берёт только звёздная лопата'),3400);petSay('Там наш мячик! Я его вижу!',4)}
   if(S.wsFound){$('#wsLine').style.display='block';$('#wsLine').textContent=partsOK()?`Мячик освобождён: ${Math.floor(Math.min(1,p/.55)*100)}%`:`Звёздная лопата: ${(S.parts||[]).length} из ${PARTS_N}`;
     if(Math.floor(p/.55*10)>Math.floor(wsLastPct/.55*10)&&p<.55)chime();wsLastPct=p}
